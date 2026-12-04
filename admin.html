@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Painel WL Esporte</title>
+<style>
+:root{--b:#1A2FD0;--y:#F2C21B;--k:#0D0D0D;--l:#DDE2EE;--s:#F3F5FA}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--s);color:var(--k)}
+header{background:var(--k);color:#fff;padding:12px 18px;display:flex;justify-content:space-between;align-items:center}
+header b{font-style:italic;font-size:1.2rem}header b i{color:var(--y);font-style:normal}
+main{max-width:760px;margin:0 auto;padding:18px}
+.box{background:#fff;border:1px solid var(--l);border-radius:14px;padding:16px;margin-bottom:16px}
+h2{margin:0 0 8px;font-size:1.15rem}
+label{display:block;font-size:.85rem;font-weight:600;margin:10px 0 4px}
+input,button{font:inherit}
+input:not([type=checkbox]):not([type=range]){width:100%;padding:.6rem;border:1px solid #bbb;border-radius:8px;background:#fff}
+input[type=range]{width:100%}
+button{border:0;border-radius:10px;padding:.7rem 1.1rem;font-weight:700;cursor:pointer;background:var(--b);color:#fff}
+button.sec{background:#e4e7ee;color:var(--k)}
+button.del{background:#c62828;padding:.25rem .6rem;font-size:.8rem;float:right}
+button:disabled{opacity:.5}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#msg{position:sticky;top:0;z-index:5;padding:10px 14px;border-radius:10px;margin-bottom:12px;display:none;font-weight:600}
+#msg.ok{display:block;background:#d9f5df;color:#14532d}
+#msg.err{display:block;background:#fde2e2;color:#7f1d1d}
+#msg.info{display:block;background:#e0e7ff;color:#1e2a78}
+canvas{width:100%;max-width:270px;aspect-ratio:3/4;border-radius:10px;background:#ddd;display:block;margin:8px auto}
+.item{display:grid;grid-template-columns:64px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--l)}
+.item img{width:64px;height:86px;object-fit:cover;border-radius:8px}
+.item .f{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px}
+.item .f input{padding:.4rem !important}
+small{color:#555}
+</style>
+</head>
+<body>
+<header><b>WL <i>Painel</i></b><button class="sec" id="sair" style="display:none">Sair</button></header>
+<main>
+<div id="msg"></div>
+
+<div class="box" id="login" style="display:none">
+  <h2>Entrar</h2>
+  <p>Cole aqui a chave de acesso do GitHub. Ela fica salva só neste aparelho.</p>
+  <input id="tk" type="password" placeholder="github_pat_..." autocomplete="off">
+  <p><button id="entrar">Entrar</button></p>
+</div>
+
+<div id="app" style="display:none">
+  <div class="box">
+    <h2>Adicionar chuteira</h2>
+    <label>Foto</label>
+    <input type="file" id="foto" accept="image/*">
+    <div id="ajuste" style="display:none">
+      <canvas id="cv"></canvas>
+      <label>Zoom</label><input type="range" id="zoom" min="1" max="3" step=".05" value="1">
+      <div class="row">
+        <div><label>Esquerda / direita</label><input type="range" id="px" min="0" max="100" value="50"></div>
+        <div><label>Cima / baixo</label><input type="range" id="py" min="0" max="100" value="50"></div>
+      </div>
+    </div>
+    <div class="row">
+      <div><label>Marca</label><input id="marca" list="ml" placeholder="Nike"></div>
+      <div><label>Tipo</label><input id="tipo" list="tl" placeholder="Campo"></div>
+    </div>
+    <div class="row">
+      <div><label>Preço (R$)</label><input id="preco" inputmode="decimal" placeholder="400"></div>
+      <div><label>Preço antigo (opcional)</label><input id="de" inputmode="decimal"></div>
+    </div>
+    <label><input type="checkbox" id="topo" checked> Mostrar no começo do catálogo</label>
+    <p><button id="pub">Publicar no site</button></p>
+    <small>O site atualiza em 1 a 2 minutos.</small>
+    <datalist id="ml"><option>Nike<option>Adidas<option>Puma<option>Mizuno<option>Joma</datalist>
+    <datalist id="tl"><option>Campo<option>Society<option>Futsal<option>Infantil</datalist>
+  </div>
+
+  <div class="box">
+    <h2>Produtos (<span id="cnt">0</span>)</h2>
+    <small>Mude marca, tipo ou preços e clique em Salvar alterações. O número da Ref. não muda.</small>
+    <div id="lista"></div>
+    <p><button id="salvar">Salvar alterações</button></p>
+  </div>
+</div>
+</main>
+
+<script>
+var OWNER = "caiinadasilvagonzaga-ai", REPO = "site-wl-esportes", BR = "main";
+var API = "https://api.github.com/repos/" + OWNER + "/" + REPO + "/contents/";
+var tk = localStorage.getItem("wl_token") || "", lista = [], sha = "", img = null;
+var $ = function(i){ return document.getElementById(i); };
+function msg(t, c){ var m = $("msg"); m.textContent = t; m.className = c || ""; }
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+function num(v){ return Number(String(v).replace(",", ".")) || 0; }
+function hd(json){ var h = {Authorization: "Bearer " + tk, Accept: "application/vnd.github+json"}; if(json) h["Content-Type"] = "application/json"; return h; }
+function b64(s){ var by = new TextEncoder().encode(s), r = ""; by.forEach(function(x){ r += String.fromCharCode(x); }); return btoa(r); }
+function unb64(s){ var r = atob(s.replace(/\n/g, "")), a = new Uint8Array(r.length); for(var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return new TextDecoder().decode(a); }
+
+async function gh(path, opt){
+  var r = await fetch(API + path, Object.assign({headers: hd(false)}, opt));
+  var j = await r.json().catch(function(){ return {}; });
+  if(!r.ok) throw new Error(r.status == 401 ? "Chave inválida ou vencida." : (r.status == 403 || r.status == 404) ? "A chave não tem permissão neste repositório (erro " + r.status + ")." : (j.message || "Erro " + r.status));
+  return j;
+}
+async function load(){
+  var j = await gh("produtos.json?ref=" + BR);
+  sha = j.sha; lista = JSON.parse(unb64(j.content)); draw();
+}
+async function salvarJson(m){
+  var txt = "[\n" + lista.map(function(p){ return " " + JSON.stringify(p); }).join(",\n") + "\n]\n";
+  var j = await gh("produtos.json", {method: "PUT", headers: hd(true), body: JSON.stringify({message: m, content: b64(txt), sha: sha, branch: BR})});
+  sha = j.content.sha;
+}
+function draw(){
+  $("cnt").textContent = lista.length;
+  $("lista").innerHTML = lista.map(function(p, i){
+    return '<div class="item"><img src="' + esc(p.foto) + '" alt="" loading="lazy"><div><b>Ref. ' + esc(p.ref) + '</b><button class="del" data-del="' + i + '">Apagar</button><div class="f">' +
+      '<input data-i="' + i + '" data-k="marca" placeholder="Marca" value="' + esc(p.marca) + '">' +
+      '<input data-i="' + i + '" data-k="tipo" placeholder="Tipo" value="' + esc(p.tipo) + '">' +
+      '<input data-i="' + i + '" data-k="preco" placeholder="Preço" inputmode="decimal" value="' + esc(p.preco || "") + '">' +
+      '<input data-i="' + i + '" data-k="de" placeholder="Preço antigo" inputmode="decimal" value="' + esc(p.de || "") + '">' +
+      '</div></div></div>';
+  }).join("");
+}
+$("lista").oninput = function(e){
+  var i = e.target.dataset.i, k = e.target.dataset.k; if(i == null) return;
+  var v = e.target.value;
+  if(k == "preco") lista[i].preco = num(v);
+  else if(k == "de"){ if(num(v)) lista[i].de = num(v); else delete lista[i].de; }
+  else lista[i][k] = v.trim();
+};
+$("lista").onclick = function(e){
+  var i = e.target.dataset.del; if(i == null) return;
+  if(confirm("Apagar a Ref. " + lista[i].ref + " do catálogo?")){ lista.splice(i, 1); draw(); msg("Clique em Salvar alterações para concluir.", "info"); }
+};
+$("salvar").onclick = async function(){
+  var b = this; b.disabled = true; msg("Salvando…", "info");
+  try{ await salvarJson("Atualiza catálogo pelo painel"); msg("Salvo! O site atualiza em 1 a 2 minutos.", "ok"); }
+  catch(e){ msg(e.message, "err"); }
+  b.disabled = false;
+};
+
+$("foto").onchange = async function(){
+  var f = this.files[0]; if(!f) return;
+  try{ img = await createImageBitmap(f); $("ajuste").style.display = "block"; $("zoom").value = 1; $("px").value = 50; $("py").value = 50; prev(); }
+  catch(e){ msg("Não consegui abrir essa foto.", "err"); }
+};
+function prev(){
+  if(!img) return;
+  var c = $("cv"), x = c.getContext("2d"); c.width = 540; c.height = 720;
+  var z = +$("zoom").value, bh = Math.min(img.height, img.width * 4 / 3), bw = bh * 3 / 4, sw = bw / z, sh = bh / z;
+  var sx = (img.width - sw) * (+$("px").value / 100), sy = (img.height - sh) * (+$("py").value / 100);
+  x.drawImage(img, sx, sy, sw, sh, 0, 0, 540, 720);
+}
+["zoom", "px", "py"].forEach(function(id){ $(id).oninput = prev; });
+function toBlob(t, q){ return new Promise(function(r){ $("cv").toBlob(r, t, q); }); }
+
+$("pub").onclick = async function(){
+  var b = this;
+  try{
+    if(!img) throw new Error("Escolha uma foto.");
+    var marca = $("marca").value.trim(), tipo = $("tipo").value.trim(), preco = num($("preco").value), de = num($("de").value);
+    if(!marca || !tipo || !preco) throw new Error("Preencha marca, tipo e preço.");
+    b.disabled = true; msg("Enviando a foto…", "info");
+    var ref = lista.reduce(function(m, p){ return Math.max(m, p.ref || 0); }, 0) + 1;
+    var blob = await toBlob("image/webp", .78), ext = "webp";
+    if(blob.type != "image/webp"){ blob = await toBlob("image/jpeg", .82); ext = "jpg"; }
+    var data = await new Promise(function(r){ var fr = new FileReader(); fr.onload = function(){ r(fr.result.split(",")[1]); }; fr.readAsDataURL(blob); });
+    var nome = "ref-" + String(ref).padStart(2, "0") + "." + ext;
+    await gh("imagens/produtos/" + nome, {method: "PUT", headers: hd(true), body: JSON.stringify({message: "Foto " + nome, content: data, branch: BR})});
+    msg("Atualizando o catálogo…", "info");
+    var p = {ref: ref, marca: marca, tipo: tipo, preco: preco, foto: "imagens/produtos/" + nome};
+    if(de) p.de = de;
+    if($("topo").checked) lista.unshift(p); else lista.push(p);
+    await salvarJson("Novo produto Ref. " + ref);
+    draw(); img = null; $("foto").value = ""; $("ajuste").style.display = "none";
+    ["marca", "tipo", "preco", "de"].forEach(function(id){ $(id).value = ""; });
+    msg("Publicado como Ref. " + ref + "! O site atualiza em 1 a 2 minutos.", "ok");
+  }catch(e){ msg(e.message, "err"); }
+  b.disabled = false;
+};
+
+function show(){ $("login").style.display = "none"; $("app").style.display = "block"; $("sair").style.display = "inline-block"; msg(""); }
+$("entrar").onclick = async function(){
+  tk = $("tk").value.trim(); if(!tk) return;
+  msg("Entrando…", "info");
+  try{ await load(); localStorage.setItem("wl_token", tk); show(); }
+  catch(e){ msg(e.message, "err"); }
+};
+$("sair").onclick = function(){ localStorage.removeItem("wl_token"); location.reload(); };
+if(tk){ load().then(show).catch(function(e){ msg(e.message, "err"); $("login").style.display = "block"; }); }
+else $("login").style.display = "block";
+</script>
+</body>
+</html>
