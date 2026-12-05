@@ -119,3 +119,31 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
 .lb .lb-prev{left:10px;top:42%}
 .lb .lb-next{right:10px;top:42%}
 @media(max-width:640px){.lb .lb-prev,.lb .lb-next{top:30%;width:38px;height:38px}}
+
+/* ===== efeitos amarelos ===== */
+header.top::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:3px;background:linear-gradient(90deg,var(--yellow),rgba(242,194,27,0) 75%)}
+.hero h1 .y{text-shadow:0 0 22px rgba(242,194,27,.35)}
+.hero::before,.group .box::after,.cta-final::before,.cta-final::after{content:"";position:absolute;width:120px;height:32px;background:repeating-linear-gradient(115deg,var(--yellow) 0 9px,transparent 9px 20px);opacity:.9;pointer-events:none}
+.hero::before{left:18px;bottom:16px}
+.group .box{position:relative;overflow:hidden}
+.group .box::after{right:20px;top:14px;width:90px;height:26px}
+.cta-final{position:relative;overflow:hidden}
+.cta-final::before{left:20px;top:20px}
+.cta-final::after{right:20px;bottom:20px}
+.perks{position:relative}
+.perks::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--yellow),transparent)}
+.brands img{filter:drop-shadow(0 0 7px rgba(242,194,27,.3));transition:transform .2s,filter .2s}
+.brands img:hover{transform:scale(1.07);filter:drop-shadow(0 0 12px rgba(242,194,27,.7))}
+.thumb::after{content:"";position:absolute;top:0;right:0;width:34px;height:34px;background:linear-gradient(225deg,var(--yellow) 50%,transparent 50%);pointer-events:none}
+.card{transition:border-color .2s,transform .2s}
+.card:hover{border-color:var(--yellow);transform:translateY(-3px)}
+.card .btn:hover{box-shadow:0 0 0 3px var(--yellow)}
+.btn-wa:hover{box-shadow:0 0 0 4px rgba(242,194,27,.35)}
+.btn-line:hover{border-color:var(--yellow);color:var(--yellow)}
+.chip:hover{border-color:var(--yellow)}
+footer{position:relative}
+footer::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--yellow),transparent)}
+footer a:hover{color:var(--yellow)}
+.lb img{box-shadow:0 0 0 3px var(--yellow)}
+@media(max-width:640px){.hero::before{bottom:10px;width:90px;height:24px}.cta-final::before,.cta-final::after{width:70px;height:20px}.group .box::after{width:60px;height:18px}}
+@media(prefers-reduced-motion:reduce){.card,.brands img{transition:none}.card:hover{transform:none}}
